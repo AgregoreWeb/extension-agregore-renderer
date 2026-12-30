@@ -101,11 +101,11 @@ function makeIPLDLink (cid) {
  */
 function isDIDDocument (json) {
   if (typeof json !== 'object' || json === null) return false
-  
+
   const hasDidId = typeof json.id === 'string' && json.id.startsWith('did:')
 
   const hasDidFields = json['@context'] || json.verificationMethod || json.service || json.alsoKnownAs
-  
+
   return hasDidId && hasDidFields
 }
 
@@ -162,20 +162,26 @@ function renderDIDDocument (doc) {
       ${pds ? `<dt>PDS</dt><dd><a href="${escapeHtml(pds)}">${escapeHtml(pds)}</a></dd>` : ''}
     </dl>
 
-    ${aliases ? `<section>
+    ${aliases
+? `<section>
       <h2>Also Known As</h2>
       <ul>${aliases}</ul>
-    </section>` : ''}
+    </section>`
+: ''}
 
-    ${verificationKeys ? `<section>
+    ${verificationKeys
+? `<section>
       <h2>Verification Methods</h2>
       <dl>${verificationKeys}</dl>
-    </section>` : ''}
+    </section>`
+: ''}
 
-    ${services ? `<section>
+    ${services
+? `<section>
       <h2>Services</h2>
       <dl>${services}</dl>
-    </section>` : ''}
+    </section>`
+: ''}
 
     <details>
       <summary>Raw DID Document (JSON)</summary>
