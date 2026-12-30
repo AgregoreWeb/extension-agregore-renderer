@@ -50,27 +50,39 @@ ${addTableSorting.toString()}
 
 console.log('Waiting to inject rendering code', { SCRIPT_MAP, TYPE_MAP })
 
+/**
+ * Inject the renderer into a tab on demand.
+ * Rejects if the tab's protocol is forbidden (chrome.executeScript
+ * would throw on those pages anyway).
+ */
+async function injectIntoTab (tabId) {
+  const { url } = await chrome.tabs.get(tabId)
+  if (!url) throw new Error(`Tab ${tabId} has no url`)
+  const { protocol } = new URL(url)
+  if (FORBIDDEN_PROTOCOLS.includes(protocol)) {
+    throw new Error(`Cannot inject into ${protocol} page`)
+  }
+  return chrome.tabs.executeScript(tabId, { code })
+}
+
 // Inject into tabs that loaded before the listener was attached
 // (browser restart, extension reload/update). executeScript throws on
 // restricted pages, so errors are swallowed.
-function sweepExistingTabs () {
-  chrome.tabs.query({}, tabs => {
-    for (const { id, url } of tabs) {
-      if (!url) continue
-      let protocol
-      try {
-        protocol = new URL(url).protocol
-      } catch (e) {
-        continue
-      }
-      if (FORBIDDEN_PROTOCOLS.includes(protocol)) continue
-      chrome.tabs.executeScript(id, { code }).catch(() => {})
-    }
-  })
+async function sweepExistingTabs () {
+  const tabs = await chrome.tabs.query({})
+  for (const { id } of tabs) {
+    if (id == null) continue
+    injectIntoTab(id).catch(() => {})
+  }
 }
 
 sweepExistingTabs()
 chrome.runtime.onInstalled.addListener(sweepExistingTabs)
+
+// Exposed globally so scripts running in this context can force an inject
+// without a browser action click:
+//   await window.injectIntoTab(tabId)
+window.injectIntoTab = injectIntoTab
 
 chrome.browserAction.onClicked.addListener(({ id: tabId }) => {
   const readerCode = `
@@ -86,12 +98,17 @@ chrome.browserAction.onClicked.addListener(({ id: tabId }) => {
 })
 
 function handleLoaded ({ tabId, url }) {
-  const { protocol } = new URL(url)
+  let protocol
+  try {
+    protocol = new URL(url).protocol
+  } catch (e) {
+    return
+  }
   if (FORBIDDEN_PROTOCOLS.includes(protocol)) return
 
   // Detect if text/markdown/json/gemini by the contentType
   // Then inject the relevant renderer script for the match
-  chrome.tabs.executeScript(tabId, { code })
+  injectIntoTab(tabId).catch(() => {})
 }
 
 function scriptURL (name) {
