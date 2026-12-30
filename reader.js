@@ -24,7 +24,12 @@ try {
     container.appendChild(child)
   }
 
-  // Find the container with all the paragraphs
+  // Let media scale to the reader width without a fixed height stretching it.
+  for (const media of container.querySelectorAll('img, iframe, object, video, audio')) {
+    media.removeAttribute('width')
+    media.removeAttribute('height')
+  }
+
   cleanedContent = container.innerHTML
 } catch (e) {
   console.error('Unable to clean article', e)
