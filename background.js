@@ -50,6 +50,28 @@ ${addTableSorting.toString()}
 
 console.log('Waiting to inject rendering code', { SCRIPT_MAP, TYPE_MAP })
 
+// Inject into tabs that loaded before the listener was attached
+// (browser restart, extension reload/update). executeScript throws on
+// restricted pages, so errors are swallowed.
+function sweepExistingTabs () {
+  chrome.tabs.query({}, tabs => {
+    for (const { id, url } of tabs) {
+      if (!url) continue
+      let protocol
+      try {
+        protocol = new URL(url).protocol
+      } catch (e) {
+        continue
+      }
+      if (FORBIDDEN_PROTOCOLS.includes(protocol)) continue
+      chrome.tabs.executeScript(id, { code }).catch(() => {})
+    }
+  })
+}
+
+sweepExistingTabs()
+chrome.runtime.onInstalled.addListener(sweepExistingTabs)
+
 chrome.browserAction.onClicked.addListener(({ id: tabId }) => {
   const readerCode = `
 (function (){
