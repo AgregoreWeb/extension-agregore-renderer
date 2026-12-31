@@ -55,7 +55,7 @@ console.log('Waiting to inject rendering code', { SCRIPT_MAP, TYPE_MAP })
  * Rejects if the tab's protocol is forbidden (chrome.executeScript
  * would throw on those pages anyway).
  */
-async function injectIntoTab (tabId) {
+async function injectRendererIntoTab (tabId) {
   const { url } = await chrome.tabs.get(tabId)
   if (!url) throw new Error(`Tab ${tabId} has no url`)
   const { protocol } = new URL(url)
@@ -72,19 +72,25 @@ async function sweepExistingTabs () {
   const tabs = await chrome.tabs.query({})
   for (const { id } of tabs) {
     if (id == null) continue
-    injectIntoTab(id).catch(() => {})
+    injectRendererIntoTab(id).catch(() => {})
   }
 }
 
 sweepExistingTabs()
 chrome.runtime.onInstalled.addListener(sweepExistingTabs)
 
-// Exposed globally so scripts running in this context can force an inject
-// without a browser action click:
-//   await window.injectIntoTab(tabId)
-window.injectIntoTab = injectIntoTab
-
-chrome.browserAction.onClicked.addListener(({ id: tabId }) => {
+/**
+ * Enable reader mode in a tab on demand.
+ * Rejects if the tab's protocol is forbidden (chrome.executeScript
+ * would throw on those pages anyway).
+ */
+async function injectIntoTab (tabId) {
+  const { url } = await chrome.tabs.get(tabId)
+  if (!url) throw new Error(`Tab ${tabId} has no url`)
+  const { protocol } = new URL(url)
+  if (FORBIDDEN_PROTOCOLS.includes(protocol)) {
+    throw new Error(`Cannot inject into ${protocol} page`)
+  }
   const readerCode = `
 (function (){
   const src = "${scriptURL('reader')}"
@@ -94,7 +100,16 @@ chrome.browserAction.onClicked.addListener(({ id: tabId }) => {
   document.body.appendChild(script)
 })();
 `
-  chrome.tabs.executeScript(tabId, { code: readerCode })
+  return chrome.tabs.executeScript(tabId, { code: readerCode })
+}
+
+// Exposed globally so scripts running in this context (like the browser
+// itself) can enable reader mode without a browser action click:
+//   await window.injectIntoTab(tabId)
+window.injectIntoTab = injectIntoTab
+
+chrome.browserAction.onClicked.addListener(({ id: tabId }) => {
+  injectIntoTab(tabId).catch(() => {})
 })
 
 function handleLoaded ({ tabId, url }) {
@@ -108,7 +123,7 @@ function handleLoaded ({ tabId, url }) {
 
   // Detect if text/markdown/json/gemini by the contentType
   // Then inject the relevant renderer script for the match
-  injectIntoTab(tabId).catch(() => {})
+  injectRendererIntoTab(tabId).catch(() => {})
 }
 
 function scriptURL (name) {

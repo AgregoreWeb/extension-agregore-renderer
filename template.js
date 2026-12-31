@@ -13,6 +13,10 @@ ${injectAnchors.toString()}
 </script>
 `)
   document.close()
+  // Marks the tab as being in reader mode (must be set after `document.write`,
+  // which wipes any globals set beforehand). Used by the browser to save and
+  // restore reader mode across restarts.
+  window.AGREGORE_IN_READER_MODE = true
   // Needed to trigger document load detection
   window.dispatchEvent(new Event('load'))
 }
