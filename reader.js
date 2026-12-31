@@ -2,6 +2,33 @@
 const renderPage = require('./template.js')
 const { Readability } = require('@mozilla/readability')
 
+// Readability turns divs into paragraphs and drops empty lines. Capture the
+// line breaks first, without splitting inline syntax highlighting into lines.
+for (const pre of document.querySelectorAll('pre')) {
+  if (pre.querySelector('p, div, br')) pre.textContent = codeText(pre)
+}
+
+function codeText (element) {
+  let text = ''
+  let afterBlock = false
+  for (const child of element.childNodes) {
+    if (child.tagName === 'BR') {
+      text += '\n'
+      afterBlock = false
+      continue
+    }
+    if (child.nodeType !== 1 && child.nodeType !== 3) continue
+    const block = child.tagName === 'P' || child.tagName === 'DIV'
+    const value = child.nodeType === 3 ? child.data : codeText(child)
+    if ((block || afterBlock) && text && !text.endsWith('\n') && (block || !value.startsWith('\n'))) {
+      text += '\n'
+    }
+    text += value
+    afterBlock = block
+  }
+  return text
+}
+
 const article = new Readability(document).parse()
 
 const { title, content, byline } = article
