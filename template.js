@@ -31,4 +31,19 @@ function injectAnchors () {
     anchor.innerHTML = element.innerHTML
     element.innerHTML = anchor.outerHTML
   }
+
+  // Restored tabs can keep the old scroll offset after document.open().
+  const fragment = window.location.hash.slice(1)
+  if (!fragment) return
+
+  let target = document.getElementById(fragment)
+  if (!target && fragment.includes('%')) {
+    try {
+      target = document.getElementById(decodeURIComponent(fragment))
+    } catch {
+      // Ignore malformed escapes in the URL.
+      return
+    }
+  }
+  target?.scrollIntoView()
 }
